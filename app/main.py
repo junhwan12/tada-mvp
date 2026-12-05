@@ -12,6 +12,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from .maps import router as maps_router
+
 APP_DIR = Path(__file__).resolve().parent
 SEOUL = timezone(timedelta(hours=9))
 WholeNumber = Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]
@@ -123,6 +125,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         yield
 
     app = FastAPI(title="타다 운행 기록", lifespan=lifespan)
+    app.include_router(maps_router)
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
     @app.middleware("http")

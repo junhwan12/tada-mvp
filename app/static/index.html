@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>타다 운행 기록</title>
-  <link rel="stylesheet" href="/static/style.css?v=2">
-  <script defer src="/static/app.js?v=2"></script>
+  <link rel="stylesheet" href="/static/style.css?v=3">
+  <script defer src="/static/app.js?v=3"></script>
 </head>
 <body>
   <main>
@@ -63,7 +63,6 @@
         <ul id="trip-list"></ul>
         <form id="trip-form" hidden>
           <h4 id="trip-title" tabindex="-1">운행 추가</h4>
-          <p>승하차 지역은 구·동 또는 공항처럼 지역 단위로 입력합니다.</p>
           <fieldset>
             <legend>실제 운행 시간</legend>
             <div class="time-range">
@@ -91,9 +90,26 @@
               </div>
             </details>
           </fieldset>
+          <fieldset>
+            <legend>승하차 지점</legend>
+            <div class="grid">
+              <div class="place" data-place="pickup_area">
+                <label>승차 지역 <input name="pickup_area" maxlength="80" required></label>
+                <button type="button" class="secondary" data-search>승차 장소 검색</button>
+                <p data-feedback role="status"></p>
+                <ul data-results aria-label="승차 장소 검색 결과"></ul>
+              </div>
+              <div class="place" data-place="dropoff_area">
+                <label>하차 지역 <input name="dropoff_area" maxlength="80" required></label>
+                <button type="button" class="secondary" data-search>하차 장소 검색</button>
+                <p data-feedback role="status"></p>
+                <ul data-results aria-label="하차 장소 검색 결과"></ul>
+              </div>
+            </div>
+            <button id="estimate-route" type="button" class="secondary">네이버 경로 조회</button>
+            <output id="route-estimate" aria-live="polite"></output>
+          </fieldset>
           <div class="grid">
-            <label>승차 지역 <input name="pickup_area" maxlength="80" required></label>
-            <label>하차 지역 <input name="dropoff_area" maxlength="80" required></label>
             <label>운임요금 (원) <input name="fare" type="number" min="0"></label>
             <label>앱 표시 운임총액 (원) <input name="app_total" type="number" min="0"></label>
             <label>서비스 팁·사례금 (원) <input name="tip" type="number" min="0"></label>
