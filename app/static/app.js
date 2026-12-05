@@ -4,6 +4,13 @@ const tripForm = $("#trip-form");
 const filterForm = $("#filter");
 const tollMode = $("#toll-mode");
 const tollRows = $("#toll-rows");
+const placeControls = [...tripForm.querySelectorAll("[data-place]")];
+const routeButton = $("#estimate-route");
+const routeOutput = $("#route-estimate");
+const seoulClock = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short",
+});
+const koreanNumber = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 1});
 const moneyKeys = ["fare", "app_total", "tip", "extra_fee"];
 const shiftCountKeys = ["app_trip_count", "satisfied_count", "dissatisfied_count", "personal_toll"];
 let activeShiftId = null;
@@ -12,6 +19,7 @@ let savedShift = null;
 let savedTrip = null;
 let shiftView = 0;
 let listView = 0;
+let mapView = null;
 
 const value = (form, key) => form.elements.namedItem(key).value;
 const textOrNull = (input) => input.trim() || null;
@@ -174,6 +182,7 @@ function openTrip(trip = {}) {
   activeTripId = trip.id ?? null;
   savedTrip = trip;
   fill(tripForm, trip);
+  resetMapView();
   $("#trip-day-adjustment").open = false;
   updateTripTimePreview();
   clearError(tripForm);
@@ -221,7 +230,122 @@ function updateTripTimePreview() {
   $("#trip-time-preview").textContent = pickupAt || dropoffAt
     ? `저장될 시각 · 승차 ${show(pickupAt)} / 하차 ${show(dropoffAt)}`
     : `근무일 · ${savedShift.work_date}`;
+  showEstimate();
 }
+
+function resetMapView() {
+  mapView = {points: {}, searches: {}, estimate: null, revision: 0};
+  routeButton.disabled = false;
+  routeOutput.textContent = "";
+  for (const control of placeControls) {
+    control.querySelector("[data-search]").disabled = false;
+    control.querySelector("[data-feedback]").textContent = "";
+    control.querySelector("[data-results]").replaceChildren();
+  }
+}
+
+function invalidateEstimate() {
+  mapView.revision++;
+  mapView.estimate = null;
+  routeOutput.textContent = "";
+}
+
+function bindPlaceSearch(control) {
+  const key = control.dataset.place;
+  const input = tripForm.elements.namedItem(key);
+  const search = control.querySelector("[data-search]");
+  const feedback = control.querySelector("[data-feedback]");
+  const results = control.querySelector("[data-results]");
+  input.addEventListener("input", () => {
+    delete mapView.points[key];
+    delete mapView.searches[key];
+    search.disabled = false;
+    feedback.textContent = "";
+    results.replaceChildren();
+    invalidateEstimate();
+  });
+  search.addEventListener("click", async () => {
+    const query = input.value.trim();
+    if (!query) {
+      feedback.textContent = "검색할 장소 이름을 입력하세요.";
+      input.focus();
+      return;
+    }
+    const view = mapView;
+    const request = Symbol();
+    view.searches[key] = request;
+    const current = () => view === mapView && view.searches[key] === request && !tripForm.hidden;
+    search.disabled = true;
+    results.replaceChildren();
+    feedback.textContent = "검색 중…";
+    try {
+      const places = await api("/api/maps/places", "POST", {query});
+      if (!current()) return;
+      feedback.textContent = places.length ? "장소를 선택하세요." : "검색 결과가 없습니다.";
+      for (const place of places) {
+        const label = place.address ? `${place.title} · ${place.address}` : place.title;
+        listItem(results, label, () => {
+          input.value = place.title;
+          view.points[key] = place.point;
+          results.replaceChildren();
+          feedback.textContent = `선택 · ${place.title}`;
+          invalidateEstimate();
+          input.focus();
+        });
+      }
+    } catch (error) {
+      if (current()) feedback.textContent = error.message;
+    } finally {
+      if (current()) search.disabled = false;
+    }
+  });
+}
+
+function showEstimate() {
+  const result = mapView?.estimate;
+  if (!result) return;
+  const {pickup_at: pickup, dropoff_at: dropoff} = tripTimes();
+  const at = (dateTime) => Date.parse(dateTime.length === 16 ? `${dateTime}:00+09:00` : dateTime);
+  const actual = pickup && dropoff ? at(dropoff) - at(pickup) : null;
+  const minutes = (ms) => Math.round(ms / 60000);
+  const lines = [
+    `네이버 조회 시점 예상 ${minutes(result.duration_ms)}분 · ${koreanNumber.format(result.distance_m / 1000)}km · 통행료 ${koreanNumber.format(result.toll_fare)}원`,
+    `조회 시각 ${seoulClock.format(new Date(result.queried_at))} (한국시간)`,
+  ];
+  if (actual === null) {
+    lines.push("승차·하차 시각을 입력하면 실제 시간과 비교할 수 있습니다.");
+  } else if (Number.isFinite(actual) && actual >= 0) {
+    const difference = minutes(actual - result.duration_ms);
+    lines.push(`실제 ${minutes(actual)}분 · 실제−예상 ${difference > 0 ? "+" : ""}${difference}분`);
+  } else {
+    lines.push("실제 운행을 비교하려면 승차·하차 날짜와 시각을 확인하세요.");
+  }
+  routeOutput.textContent = lines.join("\n");
+}
+
+routeButton.addEventListener("click", async () => {
+  const view = mapView;
+  const {pickup_area: origin, dropoff_area: destination} = view.points;
+  if (!origin || !destination) {
+    routeOutput.textContent = "검색 결과에서 승차와 하차 장소를 각각 선택하세요.";
+    return;
+  }
+  const revision = view.revision;
+  const current = () => view === mapView && revision === view.revision && !tripForm.hidden;
+  view.estimate = null;
+  routeButton.disabled = true;
+  routeOutput.textContent = "경로 조회 중…";
+  try {
+    const result = await api("/api/maps/route", "POST", {origin, destination});
+    if (!current()) return;
+    view.estimate = result;
+    showEstimate();
+  } catch (error) {
+    if (current()) routeOutput.textContent = error.message;
+  } finally {
+    if (view === mapView) routeButton.disabled = false;
+  }
+});
 
 function onSave(form, save) {
   form.addEventListener("submit", async (event) => {
@@ -316,4 +440,5 @@ $("#cancel-trip").addEventListener("click", () => {
 });
 tollMode.addEventListener("change", () => setTollMode(tollMode.value));
 $("#add-toll").addEventListener("click", () => addTollRow("roads"));
+placeControls.forEach(bindPlaceSearch);
 run(loadList);

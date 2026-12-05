@@ -40,3 +40,10 @@ li button { width: 100%; text-align: left; }
 #trip-time-preview { display: block; font-size: .9rem; }
 #trip-day-adjustment summary { cursor: pointer; }
 #trip-day-adjustment .time-range { margin-top: .55rem; }
+.place { min-width: 0; }
+.place > button { margin-top: .4rem; }
+.place p, #route-estimate { font-size: .9rem; }
+.place p { margin: .4rem 0 0; }
+.place p:empty, .place ul:empty, #route-estimate:empty { display: none; }
+.place li button { overflow-wrap: anywhere; }
+#route-estimate { display: block; white-space: pre-line; }

@@ -3,4 +3,5 @@
 data
 backups
 .env
+.env.*
 .git

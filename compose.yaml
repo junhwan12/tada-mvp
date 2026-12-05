@@ -1,6 +1,11 @@
 services:
   app:
     build: .
+    environment:
+      NAVER_SEARCH_CLIENT_ID: ${NAVER_SEARCH_CLIENT_ID:-}
+      NAVER_SEARCH_CLIENT_SECRET: ${NAVER_SEARCH_CLIENT_SECRET:-}
+      NAVER_MAPS_CLIENT_ID: ${NAVER_MAPS_CLIENT_ID:-}
+      NAVER_MAPS_CLIENT_SECRET: ${NAVER_MAPS_CLIENT_SECRET:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
