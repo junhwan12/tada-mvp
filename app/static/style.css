@@ -1,0 +1,42 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #172330;
+  background: #eef2f5;
+  line-height: 1.5;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 48rem; margin: auto; padding: 1.2rem; }
+h1 { font-size: 1.75rem; margin: 0 0 .75rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.1rem; }
+section, fieldset { border: 1px solid #c9d3dc; border-radius: .6rem; padding: 1rem; }
+section { background: white; margin-bottom: 1rem; }
+section > h2, h4 { margin-top: 0; }
+fieldset { min-width: 0; margin: 0; }
+.heading, .row { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem; }
+.heading { align-items: center; justify-content: space-between; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+form > * + *, fieldset > * + * { margin-top: .75rem; }
+label { display: grid; gap: .25rem; }
+input, textarea, select, button { font: inherit; min-height: 2.65rem; border-radius: .35rem; }
+input, textarea, select { width: 100%; min-width: 0; border: 1px solid #8192a3; padding: .4rem; color: inherit; background: white; }
+button { padding: .35rem .75rem; border: 1px solid #23425a; background: #23425a; color: white; cursor: pointer; }
+button.secondary, li button { color: #23425a; background: white; }
+button:disabled { opacity: .6; cursor: wait; }
+ul { list-style: none; margin: .75rem 0 0; padding: 0; }
+li + li { margin-top: .45rem; }
+li button { width: 100%; text-align: left; }
+#trip-section { border-top: 1px solid #c9d3dc; margin-top: 1rem; padding-top: .4rem; }
+#trip-form { margin-top: 1rem; }
+#status:empty { display: none; }
+#status { color: #23425a; }
+#status.error, .form-error { color: #9b2525; }
+.form-error { margin-bottom: 0; }
+.toll-row { margin: .55rem 0; }
+.time-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.time-range > label { min-width: 0; }
+#trip-time-preview { display: block; font-size: .9rem; }
+#trip-day-adjustment summary { cursor: pointer; }
+#trip-day-adjustment .time-range { margin-top: .55rem; }

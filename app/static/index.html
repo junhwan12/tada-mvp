@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>타다 운행 기록</title>
+  <link rel="stylesheet" href="/static/style.css?v=2">
+  <script defer src="/static/app.js?v=2"></script>
+</head>
+<body>
+  <main>
+    <h1>타다 운행 기록</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section aria-labelledby="list-title">
+      <div class="heading">
+        <h2 id="list-title">근무 목록</h2>
+        <button id="new-shift">새 기록</button>
+      </div>
+      <form id="filter" class="row">
+        <label>근무일 <input name="work_date" type="date"></label>
+        <button type="submit">조회</button>
+        <button id="clear-filter" type="button" class="secondary">전체</button>
+      </form>
+      <ul id="shift-list"></ul>
+    </section>
+
+    <section id="shift-section" hidden aria-labelledby="shift-title">
+      <h2 id="shift-title" tabindex="-1">근무 기록</h2>
+      <form id="shift-form">
+        <div class="grid">
+          <label>기록 종류
+            <select name="kind">
+              <option value="shift">근무</option>
+              <option value="daily_total">과거 일별 합산</option>
+            </select>
+          </label>
+          <label>근무일 <input name="work_date" type="date" required></label>
+          <label>근무 시작 <input name="started_at" type="datetime-local" step="1"></label>
+          <label>근무 종료 <input name="ended_at" type="datetime-local" step="1"></label>
+          <label>앱 운행 건수 <input name="app_trip_count" type="number" min="0"></label>
+          <label>앱 만족 건수 <input name="satisfied_count" type="number" min="0"></label>
+          <label>앱 불만족 건수 <input name="dissatisfied_count" type="number" min="0"></label>
+          <label>개인 통행료 (원) <input name="personal_toll" type="number" min="0"></label>
+        </div>
+        <fieldset id="daily-fields" hidden disabled>
+          <legend>앱에서 확인한 일별 금액</legend>
+          <div class="grid">
+            <label>운임요금 (원) <input name="fare" type="number" min="0"></label>
+            <label>운임총액 (원) <input name="app_total" type="number" min="0"></label>
+            <label>서비스 팁·사례금 (원) <input name="tip" type="number" min="0"></label>
+            <label>부가서비스 요금 (원) <input name="extra_fee" type="number" min="0"></label>
+            <label>승객 통행료 (원) <input name="passenger_toll" type="number" min="0"></label>
+          </div>
+        </fieldset>
+        <label>특이사항 <textarea name="notes" maxlength="1000" rows="2"></textarea></label>
+        <button type="submit">기록 저장</button>
+      </form>
+      <div id="trip-section" hidden>
+        <div class="heading">
+          <h3>상세 운행</h3>
+          <button id="new-trip">운행 추가</button>
+        </div>
+        <ul id="trip-list"></ul>
+        <form id="trip-form" hidden>
+          <h4 id="trip-title" tabindex="-1">운행 추가</h4>
+          <p>승하차 지역은 구·동 또는 공항처럼 지역 단위로 입력합니다.</p>
+          <fieldset>
+            <legend>실제 운행 시간</legend>
+            <div class="time-range">
+              <label>승차 <input name="pickup_at" type="time"></label>
+              <label>하차 <input name="dropoff_at" type="time"></label>
+            </div>
+            <output id="trip-time-preview" aria-live="polite"></output>
+            <details id="trip-day-adjustment">
+              <summary>자정 이후 날짜 조정</summary>
+              <div class="time-range">
+                <label>승차 날짜
+                  <select name="pickup_day">
+                    <option value="">자동</option>
+                    <option value="0">근무일</option>
+                    <option value="1">다음 날</option>
+                  </select>
+                </label>
+                <label>하차 날짜
+                  <select name="dropoff_day">
+                    <option value="">자동</option>
+                    <option value="0">근무일</option>
+                    <option value="1">다음 날</option>
+                  </select>
+                </label>
+              </div>
+            </details>
+          </fieldset>
+          <div class="grid">
+            <label>승차 지역 <input name="pickup_area" maxlength="80" required></label>
+            <label>하차 지역 <input name="dropoff_area" maxlength="80" required></label>
+            <label>운임요금 (원) <input name="fare" type="number" min="0"></label>
+            <label>앱 표시 운임총액 (원) <input name="app_total" type="number" min="0"></label>
+            <label>서비스 팁·사례금 (원) <input name="tip" type="number" min="0"></label>
+            <label>부가서비스 요금 (원) <input name="extra_fee" type="number" min="0"></label>
+          </div>
+          <fieldset>
+            <legend>승객 통행료</legend>
+            <label>기록 방식
+              <select id="toll-mode">
+                <option value="none">미기록</option>
+                <option value="total">운행별 합계</option>
+                <option value="roads">도로·톨게이트별</option>
+              </select>
+            </label>
+            <div id="toll-rows"></div>
+            <button id="add-toll" class="secondary" type="button" hidden>도로 추가</button>
+          </fieldset>
+          <button type="submit">운행 저장</button>
+          <button id="cancel-trip" class="secondary" type="button">취소</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

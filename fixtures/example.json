@@ -1,0 +1,29 @@
+{
+  "shift": {
+    "work_date": "2026-12-05",
+    "started_at": "2026-12-05T20:00:00+09:00",
+    "ended_at": "2026-12-06T02:00:00+09:00",
+    "app_trip_count": 12,
+    "satisfied_count": 3,
+    "dissatisfied_count": 0,
+    "personal_toll": 0
+  },
+  "trip": {
+    "pickup_area": "서울 강서구",
+    "dropoff_area": "인천국제공항",
+    "pickup_at": "2026-12-06T01:00:00+09:00",
+    "dropoff_at": "2026-12-06T01:40:00+09:00",
+    "fare": 44000,
+    "app_total": 50900,
+    "tip": 0,
+    "extra_fee": null,
+    "tolls": [{"road": "예시 톨게이트", "amount": 6900}]
+  },
+  "daily_total": {
+    "kind": "daily_total",
+    "work_date": "2026-12-01",
+    "app_trip_count": 8,
+    "app_total": 123000,
+    "personal_toll": null
+  }
+}
