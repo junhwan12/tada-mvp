@@ -41,7 +41,7 @@ class MapsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(response.json(), [{
-            "title": "서울 & 역", "address": "서울 중구",
+            "title": "서울 & 역", "address": "서울 중구", "district": "중구",
             "point": {"longitude": 126.9873882, "latitude": 37.5666103},
         }])
         request = self.urlopen.call_args.args[0]

@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -v
+      - run: node --test tests/*.test.js
+      - run: shellcheck deploy/tada.sh
+      - name: Check the proxy configuration
+        run: |
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e TADA_DOMAIN=localhost -e TADA_USER=ci \
+            -e TADA_PASSWORD_HASH="$(docker run --rm caddy:2.11.9-alpine caddy hash-password --plaintext ci)" \
+            caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile
+
+  image:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t "$IMAGE" .
+      - name: Start the image and wait until it is ready
+        run: |
+          docker run -d --name app -p 127.0.0.1:8000:8000 "$IMAGE"
+          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/readyz
+          curl --fail --silent --output /dev/null http://127.0.0.1:8000/demo
+      - if: failure()
+        run: docker logs app
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the image that was just checked
+        if: github.event_name == 'push'
+        run: docker push "$IMAGE"

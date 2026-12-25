@@ -9,19 +9,53 @@
 ```mermaid
 flowchart TD
     UI["기사 휴대전화"]
-    subgraph VM["단일 VM · 첫 배포"]
-        Proxy["HTTPS · 기사 인증"]
-        App["FastAPI · 모바일 화면 · API"]
-        DB[("SQLite · 영속 볼륨")]
+    Naver["네이버 검색 · 경로 API"]
+    subgraph VM["단일 VM · Docker Compose"]
+        Proxy["Caddy · HTTPS · 로그인"]
+        App["FastAPI · 화면 · API · 추천 규칙"]
+        DB[("SQLite 볼륨")]
+        Backup[("백업 볼륨")]
         Proxy --> App
         App --> DB
+        DB --> Backup
     end
-    B[("VM 외부 백업")]
+    Off[("VM 외부 백업")]
     UI --> Proxy
-    DB --> B
+    App --> Naver
+    Backup -. 예정 .-> Off
 ```
 
-위 그림은 운영 목표다. 현재 소스에는 앱, API, SQLite와 루프백 Compose 구성이 있다. HTTPS 프록시, 기사 인증과 VM 외부 백업은 배포 단계에 속한다.
+실선은 저장소에 구현돼 있고 로컬 컨테이너로 확인했다. 실제 VM, 공인 인증서, 휴대전화 접속은 아직 확인하지 않았다. VM 외부 백업은 저장 위치를 정한 뒤 추가한다.
+
+### 인프라 구성
+
+| 영역 | 선택 | 상태 |
+|---|---|---|
+| 실행 | Docker Compose, 앱 1개 | 구현 `deploy/compose.yaml` |
+| 입구 | Caddy. 인증서 자동 발급, 기사 1명 로그인 | 구현 `deploy/Caddyfile` |
+| 이미지 저장소 | GitHub Container Registry | 구현, 첫 발행 전 |
+| 배포·복귀 | VM에서 스크립트 실행 | 구현 `deploy/tada.sh` |
+| 백업 | SQLite 백업 API, 무결성 확인, 최근 14개 보관 | 구현 `app/backup.py`, 외부 전송 예정 |
+| VM 생성·설정 | Terraform, Ansible | 클라우드 공급자 결정 후 |
+| 모델 학습·관리 | 도입하지 않음 | 대기·배차 기록이 쌓인 뒤 결정 |
+
+### CI/CD
+
+```mermaid
+flowchart LR
+    PR["PR"] --> Test["테스트 · 설정 검사"]
+    Test --> Build["이미지 빌드 · 기동 확인"]
+    Build -->|main만| Registry["GHCR · 커밋 SHA 태그"]
+    Registry --> Approve["사람이 태그 선택"]
+    Approve --> Deploy["tada.sh · 백업 · 교체"]
+    Deploy -->|준비 실패| Back["DB와 이전 이미지 복귀"]
+```
+
+확인한 이미지를 그대로 발행하고 커밋 SHA로만 배포한다. 배포는 자동으로 실행하지 않는다. VM이 정해지면 GitHub의 승인 단계를 거쳐 같은 스크립트를 호출한다.
+
+### 추천 규칙
+
+`app/recommend.py`가 후보마다 `걸리는 시간 × 시간당 금액 + 거리 × km당 비용 + 통행료`를 계산해 낮은 순으로 정렬한다. 대기 기록이 부족한 후보가 하나라도 있으면 모든 후보를 이동 비용으로만 비교한다. 시간당 금액, km당 비용, 최소 기록 수는 가정값이다. 현재는 `/demo`의 예시 데이터에만 사용한다.
 
 | 결정 | 이유와 영향 | 검증 |
 |---|---|---|
@@ -45,6 +79,7 @@ erDiagram
     TRIP {
         int id PK
         int shift_id FK
+        string pickup_district
         datetime pickup_at
     }
     PASSENGER_TOLL {
@@ -61,7 +96,10 @@ erDiagram
 | 과거 일별 합산 | 종류가 `daily_total`인 근무 행에 저장. 상세 운행 추가를 막고 같은 날짜의 일반 근무와 개별 조회 |
 | 금액 | 원 단위 정수. 미확인은 빈값, 확인된 0원은 0. 운임총액은 앱 표시값을 그대로 저장 |
 | 승객 통행료 | 도로별 여러 건 또는 운행별 합계 한 건. 운행 수정과 통행료 갱신을 하나의 트랜잭션으로 처리 |
-| 위치 | 승하차 지역명 입력. 서울 출발은 업무 조건으로 안내하며 자동 행정구역 판정은 샘플 확인 이후 검토 |
+| 위치 | 승차는 서울 25개 구 중 하나를 필수로 선택하고, 검색한 주소가 서울이면 자동으로 채운다. 승하차 지역명은 별도 입력. 이전에 저장한 운행의 승차 구는 빈값 |
+| 운행 시각 | 근무 시작·종료 안에 있어야 하며 같은 근무의 다른 운행과 겹칠 수 없음. 근무 시각을 바꿀 때도 등록한 운행을 확인 |
+| 삭제 | 근무를 지우면 운행과 통행료도 삭제. 화면에서 삭제 건수를 확인 |
+| 스키마 변경 | `app/migrations`에 번호 순서로 SQL 추가. 배포한 파일은 수정하지 않음 |
 | 기본 통계 | 앱 운행·만족·불만족과 등록 상세 건수를 따로 표시. 일별 합산과 일반 근무를 자동 합산하는 기능은 보류 |
 
 ### HTTP 인터페이스
@@ -72,8 +110,11 @@ erDiagram
 | `POST /api/shifts` | 근무 또는 과거 일별 합산 등록 |
 | `GET /api/shifts/{id}` | 근무와 운행·통행료 상세 |
 | `PUT /api/shifts/{id}` | 근무 내용 수정 |
+| `DELETE /api/shifts/{id}` | 근무와 상세 운행 삭제 |
 | `POST /api/shifts/{id}/trips` | 운행·통행료 저장 |
 | `PUT /api/shifts/{id}/trips/{trip_id}` | 해당 근무의 운행·통행료 수정 |
+| `DELETE /api/shifts/{id}/trips/{trip_id}` | 운행 삭제 |
+| `GET /api/demo/recommendations` | 예시 데이터로 계산한 추천 |
 | `GET /healthz`, `GET /readyz` | 프로세스 응답과 스키마 접근 확인 |
 
 브라우저는 생성 요청에 재시도 키를 전송한다. 같은 폼에서 응답을 놓친 뒤 같은 값으로 다시 저장하면 기존 기록 ID를 받는다.

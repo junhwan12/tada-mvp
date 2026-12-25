@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>추천 화면 데모 · 타다 운행 기록</title>
+  <link rel="stylesheet" href="/static/style.css?v=4">
+  <link rel="stylesheet" href="/static/demo.css?v=4">
+  <script defer src="/static/demo.js?v=4"></script>
+</head>
+<body>
+  <main>
+    <h1>하차 후 어디로 갈까요?</h1>
+    <nav aria-label="화면"><a href="/">운행 기록</a><a href="/demo" aria-current="page">추천 화면 데모</a></nav>
+    <p class="sample"><strong>예시 데이터</strong> 실제 배차·교통 정보가 아니며, 누른 내용은 저장되지 않습니다.</p>
+
+    <fieldset id="scenarios" class="scenarios" disabled>
+      <legend>예시 상황</legend>
+    </fieldset>
+    <p id="load-status" role="status">추천을 불러오는 중…</p>
+    <button id="retry" type="button" hidden>다시 불러오기</button>
+
+    <section id="recommendation" hidden aria-labelledby="best-action">
+      <p id="situation" class="situation"></p>
+      <h2 id="best-action" tabindex="-1"></h2>
+      <p id="best-total" class="total"></p>
+      <p id="best-parts"></p>
+      <p id="best-reason" class="reason"></p>
+      <button id="accept" type="button" class="main-action">이 추천대로 하기</button>
+
+      <h3 id="compare-title">후보 비교</h3>
+      <p id="legend" class="legend"></p>
+      <ol id="candidates" class="candidates" aria-labelledby="compare-title"></ol>
+      <details>
+        <summary>계산 방법</summary>
+        <p id="method"></p>
+      </details>
+    </section>
+
+    <section id="progress" hidden aria-labelledby="progress-title">
+      <p id="progress-choice" class="situation"></p>
+      <h2 id="progress-title" tabindex="-1"></h2>
+      <p id="progress-help"></p>
+      <button id="arrive" type="button" class="main-action">도착, 대기 시작</button>
+      <button id="dispatched" type="button" class="main-action">배차 받음</button>
+      <div class="row">
+        <button id="stop" type="button" class="secondary">휴식·근무 중단</button>
+        <button id="undo" type="button" class="secondary">선택 취소</button>
+      </div>
+    </section>
+
+    <section id="result" hidden aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">이렇게 기록됩니다</h2>
+      <dl id="record"></dl>
+      <button id="restart" type="button" class="main-action">다른 상황 보기</button>
+    </section>
+  </main>
+</body>
+</html>

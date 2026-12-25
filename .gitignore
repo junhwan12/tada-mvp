@@ -11,3 +11,4 @@ backups/
 *.sqlite3-*
 *.db
 *.db-*
+deploy/.deployed-tag

@@ -13,10 +13,13 @@
 | 파일 | 역할 |
 |---|---|
 | `app/main.py` | 입력 계약, 한국시간 변환, 근무·운행 조회 및 등록·수정, 헬스체크 |
-| `app/schema.sql` | 근무, 운행, 승객 통행료, 중복 생성 방지 키 스키마 |
-| `app/static/` | 근무 목록, 날짜 필터, 근무 및 운행 폼 |
+| `app/migrations/` | 근무, 운행, 승객 통행료, 중복 생성 방지 키 스키마와 이후 변경 |
+| `app/recommend.py` | 후보 비교 규칙과 데모용 예시 데이터 |
+| `app/regions.py`, `app/backup.py` | 서울 구 판정, SQLite 백업과 복원 |
+| `app/static/` | 근무 목록과 입력 폼, 운행 날짜 계산(`trip-time.js`), 추천 데모(`demo.*`) |
 | `Dockerfile`, `compose.yaml` | 컨테이너 이미지, 로컬 바인딩과 데이터 볼륨 |
-| `fixtures/example.json`, `tests/test_records.py` | 가상 예시와 API 인수 테스트 |
+| `deploy/`, `.github/workflows/ci.yml` | VM 배포 구성과 스크립트, 테스트와 이미지 발행 |
+| `fixtures/example.json`, `tests/` | 가상 예시와 API 인수 테스트 |
 | `docs/ARCHITECTURE.md` | 구성도와 배포·운영 실습 기준 |
 
 ## 앱 및 과거 기록 매핑 초안

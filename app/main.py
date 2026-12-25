@@ -2,7 +2,7 @@ import hashlib
 import os
 import sqlite3
 from contextlib import asynccontextmanager, closing, contextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
@@ -12,9 +12,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from .backup import snapshot, timestamp
 from .maps import router as maps_router
+from .recommend import router as recommend_router
+from .regions import SeoulDistrict
 
 APP_DIR = Path(__file__).resolve().parent
+# Position in this list + 1 is the schema version. Append only; never edit a released file.
+MIGRATIONS = sorted((APP_DIR / "migrations").glob("*.sql"))
 SEOUL = timezone(timedelta(hours=9))
 WholeNumber = Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]
 Area = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -83,6 +88,7 @@ class Toll(Input):
 
 
 class Trip(MoneyFields):
+    pickup_district: SeoulDistrict
     pickup_area: Area
     dropoff_area: Area
     pickup_at: datetime | None = None
@@ -108,6 +114,23 @@ def database(path: Path):
             yield connection
 
 
+def migrate(connection: sqlite3.Connection, path: Path, migrations: list[Path] | None = None) -> None:
+    migrations = MIGRATIONS if migrations is None else migrations
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version > len(migrations):
+        raise RuntimeError(f"Database schema version {version} is newer than this app supports")
+    if 0 < version < len(migrations):
+        snapshot(path, path.with_name(f"{path.stem}.v{version}-{timestamp()}{path.suffix}"))
+    for number, script in enumerate(migrations[version:], start=version + 1):
+        try:
+            connection.executescript(
+                f"BEGIN IMMEDIATE;\n{script.read_text(encoding='utf-8')}\nPRAGMA user_version = {number};\nCOMMIT;"
+            )
+        except sqlite3.Error:
+            connection.rollback()
+            raise
+
+
 def create_app(db_path: Path | None = None) -> FastAPI:
     path = db_path if db_path is not None else Path(os.getenv("TADA_DB_PATH", "data/tada.sqlite3"))
 
@@ -115,17 +138,13 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         path.parent.mkdir(parents=True, exist_ok=True)
         with database(path) as connection:
-            version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version == 0:
-                schema = (APP_DIR / "schema.sql").read_text(encoding="utf-8")
-                connection.executescript("BEGIN;\n" + schema + "\nCOMMIT;")
-            elif version != 1:
-                raise RuntimeError(f"Unsupported database schema version {version}")
+            migrate(connection, path)
         app.state.db_path = path
         yield
 
     app = FastAPI(title="타다 운행 기록", lifespan=lifespan)
     app.include_router(maps_router)
+    app.include_router(recommend_router)
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
     @app.middleware("http")
@@ -138,6 +157,10 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     @app.get("/", include_in_schema=False)
     def index():
         return FileResponse(APP_DIR / "static" / "index.html")
+
+    @app.get("/demo", include_in_schema=False)
+    def demo():
+        return FileResponse(APP_DIR / "static" / "demo.html")
 
     @app.get("/healthz")
     def health():
@@ -196,7 +219,21 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             current = require_shift(connection, shift_id)
             if current["kind"] != payload.kind:
                 raise HTTPException(409, "저장한 기록의 종류는 변경할 수 없습니다.")
-            update(connection, "shifts", shift_id, payload.model_dump(mode="json"))
+            values = payload.model_dump(mode="json")
+            trips = connection.execute("SELECT * FROM trips WHERE shift_id = ?", (shift_id,)).fetchall()
+            if any(not in_shift(values, trip) for trip in trips):
+                raise HTTPException(422, "등록한 운행이 근무 시간 밖에 놓입니다. 근무 시각이나 운행 시각을 확인하세요.")
+            update(connection, "shifts", shift_id, values)
+        return {"id": shift_id}
+
+    @app.delete("/api/shifts/{shift_id}")
+    def delete_shift(shift_id: int):
+        with database(app.state.db_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            require_shift(connection, shift_id)
+            connection.execute("DELETE FROM shifts WHERE id = ?", (shift_id,))
+            forget_create(connection, "shifts", shift_id)
+            connection.execute("DELETE FROM create_requests WHERE route = ?", (f"shifts/{shift_id}/trips",))
         return {"id": shift_id}
 
     @app.post("/api/shifts/{shift_id}/trips", status_code=201)
@@ -216,6 +253,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             if prior_id is not None:
                 return {"id": prior_id}
             trip_values = payload.model_dump(mode="json", exclude={"tolls"})
+            check_trip_times(connection, shift, trip_values)
             trip_id = insert(connection, "trips", {"shift_id": shift_id, **trip_values})
             save_tolls(connection, trip_id, payload.tolls)
             record_create(connection, route, request_key, fingerprint, trip_id)
@@ -225,14 +263,21 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     def update_trip(shift_id: int, trip_id: int, payload: Trip):
         with database(app.state.db_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            trip = connection.execute(
-                "SELECT id FROM trips WHERE shift_id = ? AND id = ?", (shift_id, trip_id)
-            ).fetchone()
-            if trip is None:
-                raise HTTPException(404, "해당 근무에서 운행을 찾을 수 없습니다.")
-            update(connection, "trips", trip_id, payload.model_dump(mode="json", exclude={"tolls"}))
+            require_trip(connection, shift_id, trip_id)
+            trip_values = payload.model_dump(mode="json", exclude={"tolls"})
+            check_trip_times(connection, require_shift(connection, shift_id), trip_values, trip_id)
+            update(connection, "trips", trip_id, trip_values)
             connection.execute("DELETE FROM passenger_tolls WHERE trip_id = ?", (trip_id,))
             save_tolls(connection, trip_id, payload.tolls)
+        return {"id": trip_id}
+
+    @app.delete("/api/shifts/{shift_id}/trips/{trip_id}")
+    def delete_trip(shift_id: int, trip_id: int):
+        with database(app.state.db_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            require_trip(connection, shift_id, trip_id)
+            connection.execute("DELETE FROM trips WHERE id = ?", (trip_id,))
+            forget_create(connection, f"shifts/{shift_id}/trips", trip_id)
         return {"id": trip_id}
 
     return app
@@ -264,10 +309,60 @@ def record_create(connection, route, request_key, fingerprint, record_id):
         )
 
 
+def forget_create(connection, route, record_id):
+    # SQLite can reuse a deleted id, so an old retry key must not point at a new record.
+    connection.execute("DELETE FROM create_requests WHERE route = ? AND record_id = ?", (route, record_id))
+
+
+def trip_span(trip) -> tuple[datetime, datetime] | None:
+    times = [datetime.fromisoformat(trip[key]) for key in ("pickup_at", "dropoff_at") if trip[key]]
+    return (times[0], times[-1]) if times else None
+
+
+def in_shift(shift, trip) -> bool:
+    span = trip_span(trip)
+    if span is None:
+        return True
+    midnight = datetime.combine(date.fromisoformat(shift["work_date"]), time.min, SEOUL)
+    # Trip times are entered in minutes, so ignore the seconds of the shift start.
+    start = datetime.fromisoformat(shift["started_at"]).replace(second=0, microsecond=0) \
+        if shift["started_at"] else midnight
+    end = datetime.fromisoformat(shift["ended_at"]) if shift["ended_at"] else midnight + timedelta(days=2)
+    return start <= span[0] and span[1] <= end
+
+
+def check_trip_times(connection, shift, trip, trip_id=None) -> None:
+    if not in_shift(shift, trip):
+        raise HTTPException(422, "운행 시각이 근무 시간을 벗어났습니다. 날짜와 근무 시작·종료 시각을 확인하세요.")
+    span = trip_span(trip)
+    if span is None:
+        return
+    others = connection.execute(
+        "SELECT * FROM trips WHERE shift_id = ? AND id IS NOT ?", (shift["id"], trip_id)
+    )
+    for other in others:
+        taken = trip_span(other)
+        if taken and span[0] < taken[1] and taken[0] < span[1]:
+            raise HTTPException(
+                422,
+                f"다른 운행({other['pickup_area']} → {other['dropoff_area']}, "
+                f"{taken[0]:%H:%M}~{taken[1]:%H:%M})과 시간이 겹칩니다.",
+            )
+
+
 def require_shift(connection, shift_id):
     row = connection.execute("SELECT * FROM shifts WHERE id = ?", (shift_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "근무 기록을 찾을 수 없습니다.")
+    return row
+
+
+def require_trip(connection, shift_id, trip_id):
+    row = connection.execute(
+        "SELECT * FROM trips WHERE shift_id = ? AND id = ?", (shift_id, trip_id)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "해당 근무에서 운행을 찾을 수 없습니다.")
     return row
 
 

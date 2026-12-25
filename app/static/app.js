@@ -122,6 +122,7 @@ function renderShift(record, focus) {
   clearError(shiftForm);
   shiftForm.elements.namedItem("kind").disabled = Boolean(record.id);
   updateKind();
+  $("#delete-shift").hidden = !record.id;
   tripForm.hidden = true;
   activeTripId = null;
   const list = $("#trip-list");
@@ -189,40 +190,15 @@ function openTrip(trip = {}) {
   const tolls = trip.tolls ?? [];
   setTollMode(tolls.length ? (tolls[0].road ? "roads" : "total") : "none", tolls);
   tripForm.hidden = false;
+  $("#delete-trip").hidden = !trip.id;
   $("#trip-title").textContent = trip.id ? "운행 수정" : "운행 추가";
   $("#trip-title").focus();
 }
 
-function nextDay(day) {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
-}
-
-function tripDateTime(key, dayKey, anchor) {
-  const time = value(tripForm, key);
-  if (!time) return null;
-  const dayChoice = value(tripForm, dayKey);
-  const original = savedTrip[key];
-  if (dayChoice !== "") {
-    const day = dayChoice === "0" ? savedShift.work_date : nextDay(savedShift.work_date);
-    if (original?.slice(0, 16) === `${day}T${time}`) return original;
-    return `${day}T${time}`;
-  }
-  if (original?.slice(11, 16) === time) return original;
-  if (original) return `${original.slice(0, 10)}T${time}`;
-
-  const day = anchor?.slice(0, 10) ?? savedShift.work_date;
-  const crossesMidnight = anchor && time < anchor.slice(11, 16)
-    && (anchor !== savedShift.started_at || savedShift.ended_at?.slice(0, 10) !== day);
-  return `${crossesMidnight ? nextDay(day) : day}T${time}`;
-}
-
-function tripTimes() {
-  const pickupAt = tripDateTime("pickup_at", "pickup_day", savedShift.started_at);
-  const dropoffAt = tripDateTime("dropoff_at", "dropoff_day", pickupAt ?? savedShift.started_at);
-  return {pickup_at: pickupAt, dropoff_at: dropoffAt};
-}
+const tripTimes = () => datedTrip(
+  Object.fromEntries(["pickup_at", "dropoff_at", "pickup_day", "dropoff_day"].map((key) => [key, value(tripForm, key)])),
+  savedTrip, savedShift,
+);
 
 function updateTripTimePreview() {
   const {pickup_at: pickupAt, dropoff_at: dropoffAt} = tripTimes();
@@ -230,6 +206,8 @@ function updateTripTimePreview() {
   $("#trip-time-preview").textContent = pickupAt || dropoffAt
     ? `저장될 시각 · 승차 ${show(pickupAt)} / 하차 ${show(dropoffAt)}`
     : `근무일 · ${savedShift.work_date}`;
+  const automatic = pickupAt && !value(tripForm, "pickup_day") && !savedTrip.pickup_at;
+  $("#trip-time-warning").hidden = Boolean(savedShift.started_at) || !automatic;
   showEstimate();
 }
 
@@ -289,6 +267,10 @@ function bindPlaceSearch(control) {
           view.points[key] = place.point;
           results.replaceChildren();
           feedback.textContent = `선택 · ${place.title}`;
+          if (key === "pickup_area") {
+            tripForm.elements.namedItem("pickup_district").value = place.district ?? "";
+            if (!place.district) feedback.textContent += " · 서울 주소가 아닙니다. 승차 장소를 확인하세요.";
+          }
           invalidateEstimate();
           input.focus();
         });
@@ -407,13 +389,49 @@ onSave(tripForm, async () => {
   }));
   const requestKey = creationKey(tripForm, activeTripId);
   await api(path, activeTripId ? "PUT" : "POST", {
-    ...fields(tripForm, ["pickup_area", "dropoff_area"], textOrNull),
+    ...fields(tripForm, ["pickup_district", "pickup_area", "dropoff_area"], textOrNull),
     ...tripTimes(),
     ...fields(tripForm, moneyKeys, numberOrNull),
     tolls,
   }, requestKey);
   status("운행을 저장했습니다.");
   if (view === shiftView) await openShift(shiftId, true);
+  await loadList();
+});
+
+function onDelete(button, question, remove) {
+  button.addEventListener("click", () => run(async () => {
+    if (!confirm(question())) return;
+    button.disabled = true;
+    try {
+      await remove();
+    } finally {
+      button.disabled = false;
+    }
+  }));
+}
+
+onDelete($("#delete-shift"), () => {
+  const trips = savedShift.trips?.length ?? 0;
+  return `${savedShift.work_date} 기록 #${activeShiftId}을 삭제할까요?`
+    + (trips ? ` 등록한 상세 운행 ${trips}건도 함께 삭제됩니다.` : "") + " 되돌릴 수 없습니다.";
+}, async () => {
+  await api(`/api/shifts/${activeShiftId}`, "DELETE");
+  shiftView++;
+  activeShiftId = null;
+  $("#shift-section").hidden = true;
+  status("기록을 삭제했습니다.");
+  await loadList();
+  $("#new-shift").focus();
+});
+
+onDelete($("#delete-trip"), () =>
+  `${savedTrip.pickup_area} → ${savedTrip.dropoff_area} 운행을 삭제할까요? 되돌릴 수 없습니다.`,
+async () => {
+  const shiftId = activeShiftId;
+  await api(`/api/shifts/${shiftId}/trips/${activeTripId}`, "DELETE");
+  status("운행을 삭제했습니다.");
+  await openShift(shiftId, true);
   await loadList();
 });
 
