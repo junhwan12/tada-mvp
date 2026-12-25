@@ -9,6 +9,7 @@
     "personal_toll": 0
   },
   "trip": {
+    "pickup_district": "강서구",
     "pickup_area": "서울 강서구",
     "dropoff_area": "인천국제공항",
     "pickup_at": "2026-12-06T01:00:00+09:00",

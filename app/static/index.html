@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>타다 운행 기록</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
-  <script defer src="/static/app.js?v=3"></script>
+  <link rel="stylesheet" href="/static/style.css?v=4">
+  <script defer src="/static/trip-time.js?v=4"></script>
+  <script defer src="/static/app.js?v=4"></script>
 </head>
 <body>
   <main>
     <h1>타다 운행 기록</h1>
+    <nav aria-label="화면"><a href="/" aria-current="page">운행 기록</a><a href="/demo">추천 화면 데모</a></nav>
     <p id="status" role="status" aria-live="polite"></p>
     <section aria-labelledby="list-title">
       <div class="heading">
@@ -53,7 +55,10 @@
           </div>
         </fieldset>
         <label>특이사항 <textarea name="notes" maxlength="1000" rows="2"></textarea></label>
-        <button type="submit">기록 저장</button>
+        <div class="row">
+          <button type="submit">기록 저장</button>
+          <button id="delete-shift" class="danger" type="button" hidden>기록 삭제</button>
+        </div>
       </form>
       <div id="trip-section" hidden>
         <div class="heading">
@@ -70,6 +75,7 @@
               <label>하차 <input name="dropoff_at" type="time"></label>
             </div>
             <output id="trip-time-preview" aria-live="polite"></output>
+            <p id="trip-time-warning" class="hint" hidden>근무 시작 시각이 없어 근무일로 저장합니다. 자정 이후 운행이면 아래에서 날짜를 조정하세요.</p>
             <details id="trip-day-adjustment">
               <summary>자정 이후 날짜 조정</summary>
               <div class="time-range">
@@ -93,6 +99,36 @@
           <fieldset>
             <legend>승하차 지점</legend>
             <div class="grid">
+              <label>승차 구 (서울)
+                <select name="pickup_district" required>
+                  <option value="">선택</option>
+                  <option>강남구</option>
+                  <option>강동구</option>
+                  <option>강북구</option>
+                  <option>강서구</option>
+                  <option>관악구</option>
+                  <option>광진구</option>
+                  <option>구로구</option>
+                  <option>금천구</option>
+                  <option>노원구</option>
+                  <option>도봉구</option>
+                  <option>동대문구</option>
+                  <option>동작구</option>
+                  <option>마포구</option>
+                  <option>서대문구</option>
+                  <option>서초구</option>
+                  <option>성동구</option>
+                  <option>성북구</option>
+                  <option>송파구</option>
+                  <option>양천구</option>
+                  <option>영등포구</option>
+                  <option>용산구</option>
+                  <option>은평구</option>
+                  <option>종로구</option>
+                  <option>중구</option>
+                  <option>중랑구</option>
+                </select>
+              </label>
               <div class="place" data-place="pickup_area">
                 <label>승차 지역 <input name="pickup_area" maxlength="80" required></label>
                 <button type="button" class="secondary" data-search>승차 장소 검색</button>
@@ -127,8 +163,11 @@
             <div id="toll-rows"></div>
             <button id="add-toll" class="secondary" type="button" hidden>도로 추가</button>
           </fieldset>
-          <button type="submit">운행 저장</button>
-          <button id="cancel-trip" class="secondary" type="button">취소</button>
+          <div class="row">
+            <button type="submit">운행 저장</button>
+            <button id="cancel-trip" class="secondary" type="button">취소</button>
+            <button id="delete-trip" class="danger" type="button" hidden>운행 삭제</button>
+          </div>
         </form>
       </div>
     </section>

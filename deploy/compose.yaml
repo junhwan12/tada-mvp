@@ -1,0 +1,34 @@
+name: tada
+services:
+  app:
+    image: ${TADA_IMAGE:-ghcr.io/junhwan12/tada-mvp}:${TADA_TAG:?run ./tada.sh deploy <tag>}
+    environment:
+      NAVER_SEARCH_CLIENT_ID: ${NAVER_SEARCH_CLIENT_ID:-}
+      NAVER_SEARCH_CLIENT_SECRET: ${NAVER_SEARCH_CLIENT_SECRET:-}
+      NAVER_MAPS_CLIENT_ID: ${NAVER_MAPS_CLIENT_ID:-}
+      NAVER_MAPS_CLIENT_SECRET: ${NAVER_MAPS_CLIENT_SECRET:-}
+    volumes:
+      - records:/var/lib/tada
+      - backups:/var/backups/tada
+    restart: unless-stopped
+
+  proxy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    environment:
+      TADA_DOMAIN: ${TADA_DOMAIN:?}
+      TADA_USER: ${TADA_USER:?}
+      TADA_PASSWORD_HASH: ${TADA_PASSWORD_HASH:?}
+    ports:
+      - "${TADA_HTTP_PORT:-80}:80"
+      - "${TADA_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  records:
+  backups:
+  caddy_data:
+  caddy_config:

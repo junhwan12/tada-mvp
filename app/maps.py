@@ -13,6 +13,8 @@ from urllib.request import Request, urlopen
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .regions import seoul_district
+
 SEARCH_URL = "https://openapi.naver.com/v1/search/local.json"
 DIRECTIONS_URL = "https://maps.apigw.ntruss.com/map-direction/v1/driving"
 router = APIRouter(prefix="/api/maps", tags=["maps"])
@@ -84,7 +86,9 @@ def search_places(payload: PlaceQuery):
         except (KeyError, TypeError, ValueError):
             continue
         if title and isinstance(address, str):
-            places.append({"title": title, "address": address, "point": point})
+            places.append({
+                "title": title, "address": address, "point": point, "district": seoul_district(address),
+            })
     return places
 
 

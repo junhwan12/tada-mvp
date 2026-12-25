@@ -1,0 +1,39 @@
+.sample { margin: 0 0 1rem; padding: .6rem .8rem; border: 1px dashed var(--field-line); border-radius: .35rem; font-size: .9rem; }
+.sample strong { margin-right: .35rem; }
+.scenarios { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; padding: 0; border: 0; }
+.scenarios legend { padding: 0; margin-bottom: .35rem; font-size: .9rem; color: var(--muted); }
+.scenarios > * + * { margin-top: 0; }
+.scenarios label { position: relative; display: block; }
+.scenarios input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.scenarios span { display: block; padding: .6rem .8rem; border: 1px solid var(--field-line); border-radius: .35rem; background: var(--surface); }
+.scenarios input:checked + span { border-color: var(--action); background: var(--action); color: var(--on-action); }
+.scenarios input:focus-visible + span { outline: 3px solid var(--wait); outline-offset: 2px; }
+
+section > p { margin: 0 0 .5rem; }
+.situation { color: var(--muted); }
+#recommendation h2, #progress h2 { margin: 0; font-size: 1.6rem; line-height: 1.3; }
+.total { font-size: 1.15rem; font-weight: 700; }
+
+.main-action { width: 100%; min-height: 3.5rem; margin: .5rem 0; font-size: 1.1rem; font-weight: 700; }
+#recommendation h3 { margin: 1.25rem 0 .25rem; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0 1rem; font-size: .9rem; color: var(--muted); }
+.key::before { content: ""; display: inline-block; width: .8rem; height: .8rem; margin-right: .35rem; vertical-align: -.08rem; background: var(--action); }
+.key.waiting::before { background: var(--wait); }
+.candidates { margin: .5rem 0 0; padding: 0; list-style: none; }
+.candidates > li { padding: .8rem 0; border-top: 1px solid var(--line); }
+.candidates > li + li { margin-top: 0; }
+.candidate-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.candidate-head button { flex: none; width: auto; min-height: 2.75rem; }
+.picked { flex: none; font-size: .9rem; color: var(--muted); }
+.bar { display: flex; gap: 2px; height: .6rem; margin: .5rem 0 .35rem; }
+.bar span { background: var(--action); }
+.bar .waiting { background: var(--wait); }
+.candidates p { margin: 0; font-size: .9rem; }
+details { border-top: 1px solid var(--line); }
+summary { padding: .7rem 0; cursor: pointer; }
+details p { margin: 0; font-size: .9rem; }
+
+#record { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; margin: 0 0 1rem; }
+#record dt { color: var(--muted); }
+#record dd { margin: 0; }
